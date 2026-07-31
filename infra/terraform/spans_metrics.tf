@@ -27,6 +27,11 @@ resource "datadog_spans_metric" "org_wide_hits" {
     tag_name = "stack"
   }
 
+  group_by {
+    path     = "env"
+    tag_name = "env"
+  }
+
   compute {
     aggregation_type = "count"
   }
@@ -49,6 +54,11 @@ resource "datadog_spans_metric" "org_wide_errors" {
     tag_name = "stack"
   }
 
+  group_by {
+    path     = "env"
+    tag_name = "env"
+  }
+
   compute {
     aggregation_type = "count"
   }
@@ -69,6 +79,11 @@ resource "datadog_spans_metric" "org_wide_duration" {
   group_by {
     path     = "@stack"
     tag_name = "stack"
+  }
+
+  group_by {
+    path     = "env"
+    tag_name = "env"
   }
 
   compute {
