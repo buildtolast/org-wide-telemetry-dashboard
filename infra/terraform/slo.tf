@@ -1,33 +1,17 @@
 # Two grouped SLOs, not 20 individual ones — see docs/adr/0003.
 #
-# Verified against real traffic from the running compose stack (see task:
-# "bring up stack and verify end-to-end"): each stack's spans normalize
-# under a DIFFERENT top-level APM metric family, not one shared
-# "trace.http.request" family as originally assumed. Confirmed via
-# Datadog's metrics query API:
-#   Node (node-service, node-worker)   -> trace.express.request.*
-#   Python (python-service/-worker)    -> trace.fastapi.request.*
-#   Java (java-service/-worker)        -> trace.servlet.request.*
-#   Go (go-service, go-worker)         -> trace.http.request.*
-#   Rust rust-service                  -> trace.work.* (span named "work")
-#   Rust rust-worker                   -> trace.run.* (span named "run")
-# Each service's data appears in exactly one of these six families, so
-# summing all six (grouped by {service}) in one query merges cleanly into
-# a single per-service breakdown without double-counting.
+# Uses the custom span-based metrics defined in spans_metrics.tf
+# (org_wide.request.hits/.errors/.duration), which unify all 5 stacks
+# under one metric name with real service+stack grouping - replacing an
+# earlier approach that summed 6 different per-stack APM metric families
+# (trace.express.request.*, trace.fastapi.request.*, etc.), which worked
+# but couldn't carry the custom `stack` tag (APM's auto-generated trace
+# metrics only support a fixed default tag set).
 
 locals {
-  trace_metric_families = [
-    "trace.express.request", # Node
-    "trace.fastapi.request", # Python
-    "trace.servlet.request", # Java
-    "trace.http.request",    # Go
-    "trace.work",            # Rust rust-service
-    "trace.run",             # Rust rust-worker
-  ]
-
-  hits_query    = join(" + ", [for m in local.trace_metric_families : "sum:${m}.hits{env:${var.env}} by {service}.as_count()"])
-  errors_query  = join(" + ", [for m in local.trace_metric_families : "sum:${m}.errors{env:${var.env}} by {service}.as_count()"])
-  latency_query = join(" + ", [for m in local.trace_metric_families : "p95:${m}{env:${var.env}} by {service}"])
+  hits_query    = "sum:org_wide.request.hits{env:${var.env}} by {service}.as_count()"
+  errors_query  = "sum:org_wide.request.errors{env:${var.env}} by {service}.as_count()"
+  latency_query = "p95:org_wide.request.duration{env:${var.env}} by {service}"
 }
 
 resource "datadog_monitor" "success_rate_by_service" {
@@ -44,6 +28,11 @@ resource "datadog_monitor" "success_rate_by_service" {
   notify_no_data    = false
   renotify_interval = 0
   tags              = ["project:org-wide-telemetry-dashboard", "purpose:slo"]
+
+  depends_on = [
+    datadog_spans_metric.org_wide_hits,
+    datadog_spans_metric.org_wide_errors,
+  ]
 }
 
 resource "datadog_monitor" "p95_latency_by_service" {
@@ -60,6 +49,8 @@ resource "datadog_monitor" "p95_latency_by_service" {
   notify_no_data    = false
   renotify_interval = 0
   tags              = ["project:org-wide-telemetry-dashboard", "purpose:slo"]
+
+  depends_on = [datadog_spans_metric.org_wide_duration]
 }
 
 resource "datadog_service_level_objective" "success_rate" {
