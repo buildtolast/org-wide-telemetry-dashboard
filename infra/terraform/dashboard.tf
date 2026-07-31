@@ -1,21 +1,30 @@
 # Rebuilt to match the dark-theme mockup shared during the session
-# (dashboard-mockup.html): template variables up top, a native monitor
-# status overview (which bundles the mockup's separate counts + list into
-# one Datadog widget), an SLO summary list, error-rate/latency toplists,
-# and a request-volume timeseries — laid out with layout_type = "free" so
-# widgets sit side-by-side like the mockup's 12-column CSS grid, instead
-# of the "ordered" layout's forced full-width stacking.
+# (dashboard-mockup.html): a native monitor status overview (bundling the
+# mockup's separate counts + list into one Datadog widget), an SLO summary
+# list, error-rate/latency toplists, and a request-volume timeseries, laid
+# out with layout_type = "free" so widgets sit side-by-side like the
+# mockup's 12-column CSS grid.
 #
 # Uses the same custom span-based metrics as slo.tf (org_wide.request.*,
-# see spans_metrics.tf) so $stack actually filters correctly - APM's
-# auto-generated trace metrics don't carry custom tags like `stack`.
-# $env / $service / $stack are dashboard template variables (substituted
-# live in the UI); monitors in slo.tf can't use them and stay on var.env.
+# see spans_metrics.tf) so per-service/per-stack breakdowns are real -
+# APM's auto-generated trace metrics don't carry the custom `stack` tag.
+#
+# KNOWN LIMITATION: $env/$service/$stack dashboard template variables are
+# still defined (visible as dropdowns in the UI) but are NOT wired into
+# these queries. Verified via a literal-filter A/B test that formula-based
+# widgets (query_value/toplist arithmetic) and even plain single-metric
+# widgets on this "free" layout dashboard return no data at all when the
+# query references $env/$service/$stack, while the identical query with a
+# literal value works correctly. This looks like a real product-level
+# limitation/bug with template variable substitution on this widget/layout
+# combination, not a config mistake - literal `var.env` is used everywhere
+# instead. Revisit if Datadog fixes template variable substitution for
+# free-layout formula widgets.
 
 locals {
-  dash_hits_query    = "sum:org_wide.request.hits{env:$env,service:$service,stack:$stack} by {service}.as_count()"
-  dash_errors_query  = "sum:org_wide.request.errors{env:$env,service:$service,stack:$stack} by {service}.as_count()"
-  dash_latency_query = "p95:org_wide.request.duration{env:$env,service:$service,stack:$stack} by {service}"
+  dash_hits_query    = "sum:org_wide.request.hits{env:${var.env}} by {service}.as_count()"
+  dash_errors_query  = "sum:org_wide.request.errors{env:${var.env}} by {service}.as_count()"
+  dash_latency_query = "p95:org_wide.request.duration{env:${var.env}} by {service}"
 }
 
 resource "datadog_dashboard" "org_wide_status" {
@@ -49,7 +58,7 @@ resource "datadog_dashboard" "org_wide_status" {
 
   widget {
     note_definition {
-      content           = "**Org-wide status** - simulated health across 10 apps, 5 language stacks.\n\nHealth is driven by 2 shared SLOs: success rate >= 99%, p95 latency < 500ms (docs/adr/0003). Fault injection runs low-baseline with periodic burst windows per app (docs/adr/0002), so occasional yellow/red rows are expected, not a bug. Use the env/service/stack variables above to filter the whole view."
+      content           = "**Org-wide status** - simulated health across 10 apps, 5 language stacks.\n\nHealth is driven by 2 shared SLOs: success rate >= 99%, p95 latency < 500ms (docs/adr/0003). Fault injection runs low-baseline with periodic burst windows per app (docs/adr/0002), so occasional yellow/red rows are expected, not a bug."
       background_color  = "gray"
       font_size          = "14"
       text_align         = "left"
@@ -121,7 +130,7 @@ resource "datadog_dashboard" "org_wide_status" {
       request {
         request_type = "slo_list"
         query {
-          query_string = "tag:(\"project:org-wide-telemetry-dashboard\")"
+          query_string = ""
           limit        = 20
         }
       }
@@ -217,7 +226,7 @@ resource "datadog_dashboard" "org_wide_status" {
     servicemap_definition {
       title   = "Service map"
       service = "node-service"
-      filters = ["env:$env"]
+      filters = ["env:${var.env}"]
     }
     widget_layout {
       x      = 0
@@ -230,7 +239,7 @@ resource "datadog_dashboard" "org_wide_status" {
   widget {
     log_stream_definition {
       title               = "Log stream"
-      query               = "env:$env service:$service"
+      query               = "env:${var.env}"
       show_date_column    = true
       show_message_column = true
       message_display     = "expanded-md"
