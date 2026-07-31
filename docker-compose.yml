@@ -1,0 +1,170 @@
+version: "3.9"
+
+x-app-common: &app-common
+  depends_on:
+    - datadog-agent
+  environment: &app-common-env
+    DD_ENV: ${DD_ENV:-simulated-org}
+    DD_AGENT_HOST: datadog-agent
+    DD_TRACE_AGENT_PORT: "8126"
+
+services:
+  datadog-agent:
+    image: gcr.io/datadoghq/agent:latest
+    environment:
+      DD_API_KEY: ${DD_API_KEY}
+      DD_SITE: ${DD_SITE:-datadoghq.com}
+      DD_APM_ENABLED: "true"
+      # Rust apps reach the Agent over OTLP; without this the Agent's OTLP
+      # gRPC receiver is off by default and Rust traces vanish silently.
+      DD_OTLP_CONFIG_RECEIVER_PROTOCOLS_GRPC_ENDPOINT: "0.0.0.0:4317"
+      # Every dd-trace stack's traces originate from other containers on the
+      # compose network, not localhost, so non-local APM traffic must be allowed.
+      DD_APM_NON_LOCAL_TRAFFIC: "true"
+      DD_DOGSTATSD_NON_LOCAL_TRAFFIC: "true"
+      # Rust's OTel spans get span.name as the resource name by default; this
+      # makes Rust rows read consistently with the dd-trace stacks' resource naming.
+      DD_OTLP_CONFIG_TRACES_SPAN_NAME_AS_RESOURCE_NAME: "true"
+      DD_LOGS_ENABLED: "true"
+      DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL: "true"
+      DD_CONTAINER_EXCLUDE: "name:datadog-agent"
+    ports:
+      - "8126:8126"   # APM intake
+      - "4317:4317"   # OTLP gRPC intake (Rust)
+      - "8125:8125/udp" # dogstatsd
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /proc/:/host/proc/:ro
+      - /sys/fs/cgroup/:/host/sys/fs/cgroup:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+
+  node-service:
+    <<: *app-common
+    build: ./apps/node/service
+    environment:
+      <<: *app-common-env
+      DD_SERVICE: node-service
+      PYTHON_SERVICE_URL: http://python-service:8080
+      GO_SERVICE_URL: http://go-service:8080
+      RUST_SERVICE_URL: http://rust-service:8080
+      JAVA_SERVICE_URL: http://java-service:8080
+    ports:
+      - "8081:8080"
+    depends_on:
+      - datadog-agent
+      - python-service
+      - go-service
+      - rust-service
+      - java-service
+
+  node-worker:
+    <<: *app-common
+    build: ./apps/node/worker
+    environment:
+      <<: *app-common-env
+      DD_SERVICE: node-worker
+    ports:
+      - "8082:8080"
+
+  python-service:
+    <<: *app-common
+    build: ./apps/python/service
+    environment:
+      <<: *app-common-env
+      DD_SERVICE: python-service
+    ports:
+      - "8083:8080"
+
+  python-worker:
+    <<: *app-common
+    build: ./apps/python/worker
+    environment:
+      <<: *app-common-env
+      DD_SERVICE: python-worker
+    ports:
+      - "8084:8080"
+
+  go-service:
+    <<: *app-common
+    build: ./apps/go/service
+    environment:
+      <<: *app-common-env
+      DD_SERVICE: go-service
+      # Go's dd-trace client configures propagation/sampling via env vars,
+      # not StartOptions - these must not be dropped or overridden here.
+      DD_TRACE_PROPAGATION_STYLE_EXTRACT: tracecontext,datadog
+      DD_TRACE_PROPAGATION_STYLE_INJECT: tracecontext
+      DD_TRACE_SAMPLE_RATE: "1"
+    ports:
+      - "8085:8080"
+
+  go-worker:
+    <<: *app-common
+    build: ./apps/go/worker
+    environment:
+      <<: *app-common-env
+      DD_SERVICE: go-worker
+      DD_TRACE_PROPAGATION_STYLE_EXTRACT: tracecontext,datadog
+      DD_TRACE_PROPAGATION_STYLE_INJECT: tracecontext
+      DD_TRACE_SAMPLE_RATE: "1"
+    ports:
+      - "8086:8080"
+
+  rust-service:
+    <<: *app-common
+    build: ./apps/rust/service
+    environment:
+      <<: *app-common-env
+      DD_SERVICE: rust-service
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://datadog-agent:4317
+    ports:
+      - "8087:8080"
+
+  rust-worker:
+    <<: *app-common
+    build: ./apps/rust/worker
+    environment:
+      <<: *app-common-env
+      DD_SERVICE: rust-worker
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://datadog-agent:4317
+    ports:
+      - "8088:8080"
+
+  java-service:
+    <<: *app-common
+    build: ./apps/java/service
+    environment:
+      <<: *app-common-env
+      DD_SERVICE: java-service
+    ports:
+      - "8089:8080"
+
+  java-worker:
+    <<: *app-common
+    build: ./apps/java/worker
+    environment:
+      <<: *app-common-env
+      DD_SERVICE: java-worker
+    ports:
+      - "8090:8080"
+
+  loadgen:
+    <<: *app-common
+    build: ./loadgen
+    environment:
+      <<: *app-common-env
+      DD_SERVICE: loadgen
+      NODE_SERVICE_URL: http://node-service:8080
+      NODE_WORKER_URL: http://node-worker:8080
+      PYTHON_WORKER_URL: http://python-worker:8080
+      GO_WORKER_URL: http://go-worker:8080
+      RUST_WORKER_URL: http://rust-worker:8080
+      JAVA_WORKER_URL: http://java-worker:8080
+    depends_on:
+      - datadog-agent
+      - node-service
+      - node-worker
+      - python-worker
+      - go-worker
+      - rust-worker
+      - java-worker
