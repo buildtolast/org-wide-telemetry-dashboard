@@ -1,0 +1,11 @@
+{
+  "name": "node-worker",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "scripts": { "start": "node index.js" },
+  "dependencies": {
+    "dd-trace": "^5.0.0",
+    "express": "^4.19.2"
+  }
+}
