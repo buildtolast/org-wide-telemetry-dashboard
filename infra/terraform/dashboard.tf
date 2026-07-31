@@ -30,21 +30,21 @@ resource "datadog_dashboard" "org_wide_status" {
   ]
 
   template_variable {
-    name    = "env"
-    prefix  = "env"
-    default = var.env
+    name     = "env"
+    prefix   = "env"
+    defaults = [var.env]
   }
 
   template_variable {
-    name    = "service"
-    prefix  = "service"
-    default = "*"
+    name     = "service"
+    prefix   = "service"
+    defaults = ["*"]
   }
 
   template_variable {
-    name    = "stack"
-    prefix  = "stack"
-    default = "*"
+    name     = "stack"
+    prefix   = "stack"
+    defaults = ["*"]
   }
 
   widget {
@@ -58,8 +58,8 @@ resource "datadog_dashboard" "org_wide_status" {
     widget_layout {
       x      = 0
       y      = 0
-      width  = 12
-      height = 3
+      width  = 96
+      height = 8
     }
   }
 
@@ -75,9 +75,9 @@ resource "datadog_dashboard" "org_wide_status" {
     }
     widget_layout {
       x      = 0
-      y      = 3
-      width  = 12
-      height = 12
+      y      = 9
+      width  = 96
+      height = 30
     }
   }
 
@@ -109,9 +109,9 @@ resource "datadog_dashboard" "org_wide_status" {
     }
     widget_layout {
       x      = 0
-      y      = 15
-      width  = 4
-      height = 10
+      y      = 40
+      width  = 32
+      height = 20
     }
   }
 
@@ -127,10 +127,10 @@ resource "datadog_dashboard" "org_wide_status" {
       }
     }
     widget_layout {
-      x      = 4
-      y      = 15
-      width  = 8
-      height = 10
+      x      = 33
+      y      = 40
+      width  = 63
+      height = 20
     }
   }
 
@@ -161,9 +161,9 @@ resource "datadog_dashboard" "org_wide_status" {
     }
     widget_layout {
       x      = 0
-      y      = 25
-      width  = 6
-      height = 12
+      y      = 61
+      width  = 47
+      height = 25
     }
   }
 
@@ -188,10 +188,10 @@ resource "datadog_dashboard" "org_wide_status" {
       }
     }
     widget_layout {
-      x      = 6
-      y      = 25
-      width  = 6
-      height = 12
+      x      = 49
+      y      = 61
+      width  = 47
+      height = 25
     }
   }
 
@@ -207,9 +207,9 @@ resource "datadog_dashboard" "org_wide_status" {
     }
     widget_layout {
       x      = 0
-      y      = 37
-      width  = 12
-      height = 12
+      y      = 87
+      width  = 96
+      height = 25
     }
   }
 
@@ -221,9 +221,9 @@ resource "datadog_dashboard" "org_wide_status" {
     }
     widget_layout {
       x      = 0
-      y      = 49
-      width  = 12
-      height = 14
+      y      = 113
+      width  = 96
+      height = 30
     }
   }
 
@@ -243,9 +243,9 @@ resource "datadog_dashboard" "org_wide_status" {
     }
     widget_layout {
       x      = 0
-      y      = 63
-      width  = 12
-      height = 14
+      y      = 144
+      width  = 96
+      height = 30
     }
   }
 }
