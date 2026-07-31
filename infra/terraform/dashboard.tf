@@ -27,9 +27,10 @@ resource "datadog_dashboard" "org_wide_status" {
       }
 
       widget {
-        slo_definition {
+        service_level_objective_definition {
           title        = "Success-rate SLO budget remaining"
           view_type    = "detail"
+          view_mode    = "overall"
           slo_id       = datadog_service_level_objective.success_rate.id
           time_windows = ["30d"]
         }
@@ -85,6 +86,22 @@ resource "datadog_dashboard" "org_wide_status" {
       title   = "Service map"
       service = "node-service"
       filters = ["env:${var.env}"]
+    }
+  }
+
+  widget {
+    log_stream_definition {
+      title                 = "Log stream"
+      query                 = "env:${var.env}"
+      show_date_column      = true
+      show_message_column   = true
+      message_display       = "expanded-md"
+      columns               = ["core_host", "core_service", "core_status"]
+
+      sort {
+        column = "time"
+        order  = "desc"
+      }
     }
   }
 }
