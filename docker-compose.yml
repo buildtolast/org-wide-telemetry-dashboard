@@ -28,6 +28,7 @@ services:
       DD_LOGS_ENABLED: "true"
       DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL: "true"
       DD_CONTAINER_EXCLUDE: "name:datadog-agent"
+    pid: host
     ports:
       - "8126:8126"   # APM intake
       - "4317:4317"   # OTLP gRPC intake (Rust)
@@ -44,6 +45,7 @@ services:
     environment:
       <<: *app-common-env
       DD_SERVICE: node-service
+      DD_TAGS: stack:node
       PYTHON_SERVICE_URL: http://python-service:8080
       GO_SERVICE_URL: http://go-service:8080
       RUST_SERVICE_URL: http://rust-service:8080
@@ -63,6 +65,7 @@ services:
     environment:
       <<: *app-common-env
       DD_SERVICE: node-worker
+      DD_TAGS: stack:node
     ports:
       - "8082:8080"
 
@@ -72,6 +75,7 @@ services:
     environment:
       <<: *app-common-env
       DD_SERVICE: python-service
+      DD_TAGS: stack:python
     ports:
       - "8083:8080"
 
@@ -81,6 +85,7 @@ services:
     environment:
       <<: *app-common-env
       DD_SERVICE: python-worker
+      DD_TAGS: stack:python
     ports:
       - "8084:8080"
 
@@ -90,6 +95,7 @@ services:
     environment:
       <<: *app-common-env
       DD_SERVICE: go-service
+      DD_TAGS: stack:go
       # Go's dd-trace client configures propagation/sampling via env vars,
       # not StartOptions - these must not be dropped or overridden here.
       DD_TRACE_PROPAGATION_STYLE_EXTRACT: tracecontext,datadog
@@ -104,6 +110,7 @@ services:
     environment:
       <<: *app-common-env
       DD_SERVICE: go-worker
+      DD_TAGS: stack:go
       DD_TRACE_PROPAGATION_STYLE_EXTRACT: tracecontext,datadog
       DD_TRACE_PROPAGATION_STYLE_INJECT: tracecontext
       DD_TRACE_SAMPLE_RATE: "1"
@@ -116,6 +123,7 @@ services:
     environment:
       <<: *app-common-env
       DD_SERVICE: rust-service
+      DD_STACK: rust
       OTEL_EXPORTER_OTLP_ENDPOINT: http://datadog-agent:4317
     ports:
       - "8087:8080"
@@ -126,6 +134,7 @@ services:
     environment:
       <<: *app-common-env
       DD_SERVICE: rust-worker
+      DD_STACK: rust
       OTEL_EXPORTER_OTLP_ENDPOINT: http://datadog-agent:4317
     ports:
       - "8088:8080"
@@ -136,6 +145,7 @@ services:
     environment:
       <<: *app-common-env
       DD_SERVICE: java-service
+      DD_TAGS: stack:java
     ports:
       - "8089:8080"
 
@@ -145,6 +155,7 @@ services:
     environment:
       <<: *app-common-env
       DD_SERVICE: java-worker
+      DD_TAGS: stack:java
     ports:
       - "8090:8080"
 
@@ -154,6 +165,7 @@ services:
     environment:
       <<: *app-common-env
       DD_SERVICE: loadgen
+      DD_TAGS: stack:node
       NODE_SERVICE_URL: http://node-service:8080
       NODE_WORKER_URL: http://node-worker:8080
       PYTHON_WORKER_URL: http://python-worker:8080
