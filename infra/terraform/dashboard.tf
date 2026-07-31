@@ -1,6 +1,10 @@
 # Layout locked in during the grilling session: KPI row -> 10-row status
 # grid (one table widget grouped by service, not 10 hand-placed widgets,
 # per Opus review) -> service map. See CONTEXT.md for widget definitions.
+#
+# Queries sum across all 6 per-stack trace metric families (see slo.tf) -
+# verified against the real running stack, not the originally-assumed
+# single "trace.http.request" family.
 
 resource "datadog_dashboard" "org_wide_status" {
   title       = "Org-wide status"
@@ -16,7 +20,7 @@ resource "datadog_dashboard" "org_wide_status" {
         query_value_definition {
           title = "Org health"
           request {
-            q          = "sum:trace.http.request.hits{env:${var.env}}.as_count()"
+            q          = "(${local.hits_query} - ${local.errors_query}) / (${local.hits_query})"
             aggregator = "avg"
           }
         }
@@ -24,9 +28,9 @@ resource "datadog_dashboard" "org_wide_status" {
 
       widget {
         slo_definition {
-          title    = "Success-rate SLO budget remaining"
-          view_type = "detail"
-          slo_id   = datadog_service_level_objective.success_rate.id
+          title        = "Success-rate SLO budget remaining"
+          view_type    = "detail"
+          slo_id       = datadog_service_level_objective.success_rate.id
           time_windows = ["30d"]
         }
       }
@@ -35,7 +39,7 @@ resource "datadog_dashboard" "org_wide_status" {
         query_value_definition {
           title = "Req/s (all apps)"
           request {
-            q          = "sum:trace.http.request.hits{env:${var.env}}.as_rate()"
+            q          = replace(local.hits_query, ".as_count()", ".as_rate()")
             aggregator = "avg"
           }
         }
@@ -45,7 +49,7 @@ resource "datadog_dashboard" "org_wide_status" {
         query_value_definition {
           title = "Overall p95 latency"
           request {
-            q          = "p95:trace.http.request.duration{env:${var.env}}"
+            q          = local.latency_query
             aggregator = "avg"
           }
         }
@@ -60,17 +64,17 @@ resource "datadog_dashboard" "org_wide_status" {
       # One row per service (grouped by the {service} tag), one column per
       # request below - req/s, error %, p95 - matching the grid mockup.
       request {
-        q     = "sum:trace.http.request.hits{env:${var.env}} by {service}.as_rate()"
+        q     = replace(local.hits_query, ".as_count()", ".as_rate()")
         alias = "req/s"
       }
 
       request {
-        q     = "(sum:trace.http.request.errors{env:${var.env}} by {service}.as_count() / sum:trace.http.request.hits{env:${var.env}} by {service}.as_count()) * 100"
+        q     = "(${local.errors_query}) / (${local.hits_query}) * 100"
         alias = "error %"
       }
 
       request {
-        q     = "p95:trace.http.request.duration{env:${var.env}} by {service}"
+        q     = local.latency_query
         alias = "p95 latency"
       }
     }
@@ -78,9 +82,9 @@ resource "datadog_dashboard" "org_wide_status" {
 
   widget {
     servicemap_definition {
-      title    = "Service map"
-      service  = "node-service"
-      filters  = ["env:${var.env}"]
+      title   = "Service map"
+      service = "node-service"
+      filters = ["env:${var.env}"]
     }
   }
 }

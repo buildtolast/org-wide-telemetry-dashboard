@@ -1,21 +1,41 @@
 # Two grouped SLOs, not 20 individual ones — see docs/adr/0003.
 #
-# NOTE: these queries assume Datadog's generic top-level APM span metrics
-# (trace.http.request.hits/.errors/.duration), which is the closest
-# framework-agnostic metric family shared across dd-trace's auto-instrumented
-# stacks (Node/Python/Java), dd-trace-go's manually wrapped handlers, and
-# Rust's OTLP-ingested spans (once DD_OTLP_CONFIG_TRACES_SPAN_NAME_AS_RESOURCE_NAME
-# is set, per the Agent config in docker-compose.yml). Verify these metric
-# names in Datadog's Metrics Explorer against real traffic (task: "bring up
-# stack and verify end-to-end") and adjust the queries below if the actual
-# ingested metric names differ per stack.
+# Verified against real traffic from the running compose stack (see task:
+# "bring up stack and verify end-to-end"): each stack's spans normalize
+# under a DIFFERENT top-level APM metric family, not one shared
+# "trace.http.request" family as originally assumed. Confirmed via
+# Datadog's metrics query API:
+#   Node (node-service, node-worker)   -> trace.express.request.*
+#   Python (python-service/-worker)    -> trace.fastapi.request.*
+#   Java (java-service/-worker)        -> trace.servlet.request.*
+#   Go (go-service, go-worker)         -> trace.http.request.*
+#   Rust rust-service                  -> trace.work.* (span named "work")
+#   Rust rust-worker                   -> trace.run.* (span named "run")
+# Each service's data appears in exactly one of these six families, so
+# summing all six (grouped by {service}) in one query merges cleanly into
+# a single per-service breakdown without double-counting.
+
+locals {
+  trace_metric_families = [
+    "trace.express.request", # Node
+    "trace.fastapi.request", # Python
+    "trace.servlet.request", # Java
+    "trace.http.request",    # Go
+    "trace.work",            # Rust rust-service
+    "trace.run",             # Rust rust-worker
+  ]
+
+  hits_query    = join(" + ", [for m in local.trace_metric_families : "sum:${m}.hits{env:${var.env}} by {service}.as_count()"])
+  errors_query  = join(" + ", [for m in local.trace_metric_families : "sum:${m}.errors{env:${var.env}} by {service}.as_count()"])
+  latency_query = join(" + ", [for m in local.trace_metric_families : "p95:${m}{env:${var.env}} by {service}"])
+}
 
 resource "datadog_monitor" "success_rate_by_service" {
   name    = "[org-wide-sim] success rate by service"
   type    = "query alert"
   message = "Read-only monitor backing the success-rate SLO. No notification target by design."
 
-  query = "sum(last_5m):sum:trace.http.request.errors{env:${var.env}} by {service}.as_count() / sum:trace.http.request.hits{env:${var.env}} by {service}.as_count() > 0.01"
+  query = "sum(last_5m):(${local.errors_query}) / (${local.hits_query}) > 0.01"
 
   monitor_thresholds {
     critical = 0.01
@@ -31,7 +51,7 @@ resource "datadog_monitor" "p95_latency_by_service" {
   type    = "query alert"
   message = "Read-only monitor backing the p95-latency SLO. No notification target by design."
 
-  query = "avg(last_5m):p95:trace.http.request.duration{env:${var.env}} by {service} > 0.5"
+  query = "avg(last_5m):(${local.latency_query}) > 0.5"
 
   monitor_thresholds {
     critical = 0.5
