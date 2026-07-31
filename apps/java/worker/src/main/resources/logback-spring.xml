@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <!--
+                MDC key "json_message" is pre-built by the controller as a
+                complete JSON object (service/env/version/status/message/
+                latency_ms/burst). dd-java-agent (DD_LOGS_INJECTION=true)
+                injects dd.trace_id/dd.span_id into the MDC, so we splice
+                those into the same JSON line here.
+            -->
+            <pattern>{"dd.trace_id":"%X{dd.trace_id}","dd.span_id":"%X{dd.span_id}","fields":%X{json_message}}%n</pattern>
+        </encoder>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="STDOUT"/>
+    </root>
+</configuration>
