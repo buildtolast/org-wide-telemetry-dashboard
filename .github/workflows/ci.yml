@@ -45,8 +45,9 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: ${{ matrix.dir }}/go.mod
-          cache: false # no go.sum is committed; the Dockerfile generates it the same way
-      - run: go mod download
+          cache: false
+      # No go.sum is committed; resolve it in CI (the Dockerfile also builds without one).
+      - run: go mod tidy
       - run: go vet ./...
       - run: go build ./...
 
