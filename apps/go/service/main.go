@@ -84,13 +84,10 @@ func workHandler(chaos *Chaos) http.HandlerFunc {
 }
 
 func main() {
-	err := tracer.Start(
+	tracer.Start(
 		tracer.WithService(service),
 		tracer.WithLogStartup(false),
 	)
-	if err != nil {
-		log.Fatalf("failed to start tracer: %v", err)
-	}
 	defer tracer.Stop()
 
 	chaos := NewChaos()
