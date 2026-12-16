@@ -47,7 +47,7 @@ impl<'a> Extractor for HeaderExtractor<'a> {
     }
 }
 
-fn init_tracing(service: &str, env: &str, version: &str) {
+fn init_tracing(service: &str, env: &str, version: &str, stack: &str) {
     let endpoint = std::env::var("OTEL_EXPORTER_OTLP_ENDPOINT")
         .unwrap_or_else(|_| "http://datadog-agent:4317".to_string());
 
@@ -55,6 +55,7 @@ fn init_tracing(service: &str, env: &str, version: &str) {
         KeyValue::new("service.name", service.to_string()),
         KeyValue::new("deployment.environment", env.to_string()),
         KeyValue::new("service.version", version.to_string()),
+        KeyValue::new("stack", stack.to_string()),
     ]);
 
     let provider = opentelemetry_otlp::new_pipeline()
@@ -154,12 +155,13 @@ async fn main() {
     let service = std::env::var("DD_SERVICE").unwrap_or_else(|_| "rust-worker".to_string());
     let env = std::env::var("DD_ENV").unwrap_or_default();
     let version = std::env::var("DD_VERSION").unwrap_or_default();
+    let stack = std::env::var("DD_STACK").unwrap_or_else(|_| "rust".to_string());
     let port: u16 = std::env::var("PORT")
         .ok()
         .and_then(|p| p.parse().ok())
         .unwrap_or(8080);
 
-    init_tracing(&service, &env, &version);
+    init_tracing(&service, &env, &version, &stack);
 
     let state = Arc::new(AppState {
         chaos: Chaos::new(),
